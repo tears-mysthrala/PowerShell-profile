@@ -7,7 +7,8 @@ Describe 'Recursive directory listing' {
             $null = New-Item -ItemType Directory -Path $folder -Force
             Set-Content -LiteralPath (Join-Path $folder 'nested.ps1') -Value 'nested'
         }
-        foreach ($file in 'z.PS1', 'a.ps1', 'b.ps1x', 'abc.txt', '[test].ps1', 'é.ps1') {
+        foreach ($file in 'z.PS1', 'a.ps1', 'b.ps1x', 'abc.txt', '[test].ps1', 'é.ps1',
+            'kelvin.K', 'dotted.İ', 'script.Kts') {
             Set-Content -LiteralPath (Join-Path $script:root $file) -Value 'fixture'
         }
     }
@@ -19,6 +20,9 @@ Describe 'Recursive directory listing' {
         @{ Pattern = '*.ps1' }
         @{ Pattern = '*.PS1' }
         @{ Pattern = '*.txt' }
+        @{ Pattern = '*.k' }
+        @{ Pattern = '*.i' }
+        @{ Pattern = '*.Kts' }
         @{ Pattern = '*.none' }
         @{ Pattern = '*.[pt]*' }
         @{ Pattern = '?.ps1' }
