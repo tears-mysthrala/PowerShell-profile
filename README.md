@@ -31,6 +31,7 @@ git clone https://github.com/tears-mysthrala/PowerShell-profile.git $HOME\Docume
 - **Package Management**: A manual `upgrade` command for system, package-manager, runtime, and development-tool updates
 - **Development Tools**: Integration with `bat`, `fzf`, `eza`, and other modern CLI tools
 - **Performance Monitoring**: Built-in timing and optimization features
+- **[Compute workflows](docs/Compute.md)**: check memory, coordinate build workers, reconcile interrupted agent tasks and measure CI delays
 
 ## Performance
 
