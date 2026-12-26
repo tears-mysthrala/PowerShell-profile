@@ -1,0 +1,46 @@
+Describe 'Get-FileLineRange' {
+    BeforeAll {
+        . "$PSScriptRoot\..\Core\Utils\Get-FileLineRange.ps1"
+        $script:path = Join-Path $TestDrive '[sample] file.txt'
+        [IO.File]::WriteAllText($script:path, "first`r`n`n日本語`rlast")
+    }
+
+    It 'reads literal names relative to the PowerShell location and preserves empty lines' {
+        Push-Location $TestDrive
+        try {
+            $lines = @(Get-FileLineRange '[sample] file.txt' -Skip 1 -First 2)
+            $lines.Count | Should -Be 2
+            $lines[0] | Should -BeExactly ''
+            $lines[1] | Should -BeExactly '日本語'
+        }
+        finally { Pop-Location }
+    }
+
+    It 'agrees with Get-Content on a BOM-marked file and a short final window' {
+        $other = Join-Path $TestDrive 'unicode.txt'
+        [IO.File]::WriteAllText($other, "ñ`nß", [Text.Encoding]::Unicode)
+        @(Get-FileLineRange $other -Skip 1 -First 10) | Should -Be @(Get-Content -LiteralPath $other | Select-Object -Skip 1 -First 10)
+        Get-FileLineRange $script:path -Skip 3 -First 4 | Should -BeExactly 'last'
+    }
+
+    It 'handles empty files, no skip, and skips beyond EOF' {
+        $empty = Join-Path $TestDrive 'empty.txt'
+        [IO.File]::WriteAllText($empty, '')
+        @(Get-FileLineRange $empty -First 1).Count | Should -Be 0
+        Get-FileLineRange $script:path -First 1 | Should -BeExactly 'first'
+        @(Get-FileLineRange $script:path -Skip 99 -First 1).Count | Should -Be 0
+    }
+
+    It 'closes the file even when the consumer stops early' {
+        Get-FileLineRange $script:path -First 3 | Select-Object -First 1 | Should -BeExactly 'first'
+        $handle = [IO.File]::Open($script:path, 'Open', 'ReadWrite', 'None')
+        $handle.Dispose()
+    }
+
+    It 'rejects invalid ranges, missing files and other providers' {
+        { Get-FileLineRange $script:path -First 0 } | Should -Throw
+        { Get-FileLineRange $script:path -Skip -1 -First 2 } | Should -Throw
+        { Get-FileLineRange "$TestDrive\missing" -First 1 -ErrorAction Stop } | Should -Throw
+        { Get-FileLineRange Env:PATH -First 1 } | Should -Throw '*filesystem*'
+    }
+}

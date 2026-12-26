@@ -2,7 +2,7 @@
 
 > **Auto-generated documentation**
 > Last updated: 2026-08-27 17:04:34
-> Total functions: 127
+> Total functions: 128
 
 ## Table of Contents
 
@@ -1262,6 +1262,20 @@ function Get-CommandPath
 ```
 
 <sub>**Source:** `Core\Utils\unified_aliases.ps1`</sub>
+
+### `Get-FileLineRange`
+
+Read a window of lines from a text file. The path is literal, the skip count
+starts at zero, and the result ends at `-First` lines or EOF. Files default to
+UTF-8 with byte order mark detection.
+
+```powershell
+# In a non-login session at the repository root, load just the file utilities.
+. ./Core/Utils/Get-FileLineRange.ps1
+Get-FileLineRange -LiteralPath ./app.log -Skip 5000 -First 40
+```
+
+<sub>**Source:** `Core\Utils\Get-FileLineRange.ps1`</sub>
 
 ### `Get-Font`
 

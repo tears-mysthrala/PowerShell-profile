@@ -13,7 +13,7 @@
         'sysinfo', 'Clear-DnsCache', 'Set-ClipboardContent', 'Get-ClipboardContent',
         'df', 'Set-EnvironmentVariable', 'Stop-ProcessByName', 'Get-ProcessByName',
         'Find-String', 'Get-CommandPath', 'Test-IsAdmin', 'Get-FormattedUptime',
-        'Get-PubIP', 'New-DirectoryAndEnter', 'Expand-CustomArchive',
+        'Get-PubIP', 'Get-FileLineRange', 'New-DirectoryAndEnter', 'Expand-CustomArchive',
         'Expand-MultipleArchives', 'Find-File', 'Search-FileContent',
         'Find-PowerShellCommand', 'sha256', 'n', 'HKLM:', 'HKCU:', 'Env:',
         'dirs', 'Clear-RecycleBin', 'Clear-TempData', 'Clear-Disk', 'Clear-All'
