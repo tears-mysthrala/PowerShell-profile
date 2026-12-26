@@ -3,7 +3,7 @@ function Get-FileLineRange {
     .SYNOPSIS
         Read a window of lines from a text file.
     .DESCRIPTION
-        Skip lines without sending them through the PowerShell pipeline. Reads a
+        Skip lines in batches instead of piping each line separately. Reads a
         literal file path as UTF-8 unless a byte order mark specifies the encoding.
         Stops at the requested count or the end of the file.
     .EXAMPLE
@@ -22,28 +22,25 @@ function Get-FileLineRange {
     )
 
     $provider = $drive = $null
-    $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
+    $null = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
         $LiteralPath, [ref]$provider, [ref]$drive)
     if ($provider.Name -ne 'FileSystem') {
         throw 'Get-FileLineRange requires a filesystem path.'
     }
 
-    try {
-        $lines = [System.IO.File]::ReadLines($path)
-    }
-    catch [System.IO.IOException] {
-        # Windows sharing violation. Get-Content can coexist with a log writer.
-        if (-not $IsWindows -or $_.Exception.GetBaseException().HResult -ne 0x80070020) { throw }
-        Get-Content -LiteralPath $LiteralPath -ErrorAction Stop | Select-Object -Skip $Skip -First $First
-        return
-    }
-    $iterator = [System.Linq.Enumerable]::Skip($lines, $Skip).GetEnumerator()
-    try {
-        for ($i = 0; $i -lt $First -and $iterator.MoveNext(); $i++) {
-            $iterator.Current
+    # Get-Content shares the file with writers even when we open it first.
+    # Bound the final batch so a small window doesn't read past its last line.
+    $limit = [long]$Skip + $First
+    $remaining = $Skip
+    Get-Content -LiteralPath $LiteralPath -ReadCount 1024 -TotalCount $limit -ErrorAction Stop |
+        ForEach-Object {
+            if ($remaining -ge $_.Count) {
+                $remaining -= $_.Count
+            } elseif ($remaining -gt 0) {
+                $_[$remaining..($_.Count - 1)]
+                $remaining = 0
+            } else {
+                $_
+            }
         }
-    }
-    finally {
-        $iterator.Dispose()
-    }
 }

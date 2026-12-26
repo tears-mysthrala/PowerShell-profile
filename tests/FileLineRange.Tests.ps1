@@ -48,6 +48,29 @@ Describe 'Get-FileLineRange' {
         finally { $stream.Dispose() }
     }
 
+    It 'allows a writer to open and append while the reader is still active' {
+        $log = Join-Path $TestDrive 'reader-first.log'
+        # Leave another batch unread when the writer opens.
+        [IO.File]::WriteAllLines($log, [string[]](1..2048))
+        $lines = @(Get-FileLineRange $log -First 2048 | ForEach-Object {
+            if ($_ -eq '1') {
+                [IO.File]::AppendAllText($log, "appended`n")
+            }
+            $_
+        })
+        $lines.Count | Should -Be 2048
+        $lines[-1] | Should -BeExactly '2048'
+        [IO.File]::ReadAllLines($log)[-1] | Should -BeExactly 'appended'
+    }
+
+    It 'skips whole and partial batches and stops at the requested line' {
+        $log = Join-Path $TestDrive 'batches.log'
+        [IO.File]::WriteAllLines($log, [string[]](1..2100))
+        Get-FileLineRange $log -Skip 1024 -First 1 | Should -BeExactly '1025'
+        @(Get-FileLineRange $log -Skip 2046 -First 4) | Should -Be @('2047','2048','2049','2050')
+        @(Get-FileLineRange $log -Skip 2099 -First ([int]::MaxValue)) | Should -Be @('2100')
+    }
+
     It 'rejects invalid ranges, missing files and other providers' {
         { Get-FileLineRange $script:path -First 0 } | Should -Throw
         { Get-FileLineRange $script:path -Skip -1 -First 2 } | Should -Throw
