@@ -21,10 +21,11 @@ if ($LASTEXITCODE -ne 0) { throw "Cargo exited with $LASTEXITCODE" }
 
 # From the Go checkout in another shell
 & $launch -Workers 4 -WorkerLimit 8 -MemoryMiB 768 -WaitSeconds 90 `
-    -FilePath go.exe -ArgumentList @('test','-p','{workers}','-parallel','{workers}','./...')
+    -FilePath go.exe -ArgumentList @('test','-p','{workers}','-parallel','1','./...')
 if ($LASTEXITCODE -ne 0) { throw "Go exited with $LASTEXITCODE" }
 ```
 
+- Go applies `-parallel` inside each test binary. The example runs up to four packages with one parallel test per package. For a single package with many parallel tests, use `-p 1` and pass `{workers}` to `-parallel`.
 - A check returns a snapshot. Running the command checks again and reserves capacity under an exclusive lock. If the job does not fit, the launcher refuses immediately by default. A positive `-WaitSeconds` gives it time to retry admission. It never retries a launched command. Budget the outer shell timeout for both admission and execution.
 - Workers are cooperative. The smallest active worker limit wins. The default is the processor count visible to PowerShell. Use the same budget in all competing shells. Each standalone `{workers}` argument becomes the requested count. For CMake use `@('--build','build','--parallel','{workers}')`. For CTest use `@('--test-dir','build','-j','{workers}')`. Reserve the whole demand of nested pools. Verify that the program honors its flags. Without a placeholder the reservation still counts and the program keeps its own options.
 - Windows available RAM and commit headroom must each cover the new estimate, active estimates and the largest requested safety margin (`-ReserveMiB`, default 1,024). Keeping full estimates until exit can count some allocated bytes twice. An exhausted configured pagefile blocks launch. A host without a pagefile must still meet both memory checks.
@@ -34,7 +35,7 @@ if ($LASTEXITCODE -ne 0) { throw "Go exited with $LASTEXITCODE" }
 
 ### Interrupted jobs
 
-Reservations are small JSON files under `%LOCALAPPDATA%\PowerShell\Compute\v1`. The filename contains the launching shell PID and a unique suffix. Use `-Verbose` to record the exact path. Normal exits release the reservation, including nonzero exits. An interruption can leave a reservation behind. Confirm the original shell, descendants, WSL work and durable outputs before removing just that job's `.lease` by literal path. Never clear the directory by age or PID alone.
+Reservations are small JSON files under `%LOCALAPPDATA%\PowerShell\Compute\v1`. The filename contains the launching shell PID and a unique suffix. Use `-Verbose` to record the exact path. Normal exits release the reservation, including nonzero exits. The launcher also releases it if the executable disappears during admission or Windows rejects its format before startup. An interruption or ambiguous failure can leave a reservation behind. Confirm the original shell, descendants, WSL work and durable outputs before removing just that job's `.lease` by literal path. Never clear the directory by age or PID alone.
 
 ## Reconcile a quota interruption
 

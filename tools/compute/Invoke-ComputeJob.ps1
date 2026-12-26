@@ -86,18 +86,32 @@ while ($true) {
     Start-Sleep -Milliseconds ([math]::Min(2000L, $left))
 }
 
-$completed = $false
+$releaseLease = $false
 try {
     Write-Verbose "Reserved $Workers workers and $MemoryMiB MiB after $($timer.ElapsedMilliseconds) ms. Lease $($slot.Lease)"
     # Native PowerShell invocation keeps the two pipes separate, also for
     # persistent hosts, and lets pipeline cancellation interrupt a silent child.
     & $program @commandArgs
     $result = $LASTEXITCODE
-    $completed = $true
+    $releaseLease = $true
+}
+catch [System.Management.Automation.CommandNotFoundException] {
+    # Resolution can fail if the application vanished while waiting for capacity.
+    $releaseLease = $_.Exception.CommandName -eq $program
+    throw
+}
+catch [System.Management.Automation.ApplicationFailedException] {
+    # Windows can reject the image, or Process.Start can reject the launch
+    # options when PowerShell attempts a shell fallback for an invalid image.
+    $cause = $_.Exception.InnerException
+    $releaseLease = ($cause -is [ComponentModel.Win32Exception] -and $cause.NativeErrorCode -in 2, 3, 193, 216, 740) -or
+        ($cause -is [InvalidOperationException] -and $null -ne $cause.TargetSite -and
+            $cause.TargetSite.DeclaringType -eq [Diagnostics.Process] -and $cause.TargetSite.Name -eq 'Start')
+    throw
 }
 finally {
     # Never free an unconfirmed running child's allocation on interruption.
-    if ($completed) {
+    if ($releaseLease) {
         Invoke-WithComputeLock -Directory $directory -Operation { [IO.File]::Delete($slot.Lease) }
     }
 }

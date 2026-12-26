@@ -155,6 +155,28 @@ Describe 'Compute reservations' {
             Test-Path -LiteralPath (Join-Path $TestDrive 'admission.lock') | Should -BeTrue
         }
 
+        It 'releases the reservation when the executable disappears during admission' {
+            $program = Join-Path $TestDrive 'removed.exe'
+            [IO.File]::WriteAllText($program, 'placeholder')
+            Mock Get-CimInstance {
+                [IO.File]::Delete([IO.Path]::Combine($TestDrive, 'removed.exe'))
+                [pscustomobject]@{ AvailableBytes = 4GB; CommitLimit = 8GB; CommittedBytes = 3GB }
+            } -ParameterFilter { $ClassName -eq 'Win32_PerfRawData_PerfOS_Memory' }
+            { & $script:launcher -Workers 1 -MemoryMiB 128 -FilePath $program } |
+                Should -Throw -ExceptionType ([System.Management.Automation.CommandNotFoundException])
+            Test-Path -LiteralPath (Join-Path $TestDrive 'admission.lock') | Should -BeTrue
+            [IO.Directory]::GetFiles($TestDrive, '*.lease').Length | Should -Be 0
+        }
+
+        It 'releases the reservation when Windows rejects an invalid executable' {
+            $program = Join-Path $TestDrive 'invalid.exe'
+            [IO.File]::WriteAllText($program, 'invalid executable')
+            { & $script:launcher -Workers 1 -MemoryMiB 128 -FilePath $program } |
+                Should -Throw -ExceptionType ([System.Management.Automation.ApplicationFailedException])
+            Test-Path -LiteralPath (Join-Path $TestDrive 'admission.lock') | Should -BeTrue
+            [IO.Directory]::GetFiles($TestDrive, '*.lease').Length | Should -Be 0
+        }
+
         It 'binds worker flags, preserves literal arguments and releases a failed job' {
             $sample = Join-Path $TestDrive 'echo job.ps1'
             Set-Content -LiteralPath $sample -Value '$args.Count; $args; exit 13'
