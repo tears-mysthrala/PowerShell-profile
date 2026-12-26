@@ -39,6 +39,7 @@
 | `Get-ClipboardContent` | Utilities |  |
 | `Get-CommandPath` | Utilities |  |
 | `Get-DependencyInstallerWinget` | Tools | region Installation Functions |
+| `Get-FileLineRange` | Utilities | Read a window of lines from a text file. |
 | `Get-Font` | Utilities |  |
 | `Get-FormattedUptime` | Utilities |  |
 | `Get-ProcessByName` | Utilities |  |
