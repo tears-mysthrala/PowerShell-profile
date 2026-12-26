@@ -49,12 +49,13 @@ Describe 'PowerShell runtime update failures and no-op' {
     It 'downloads the official versioned MSI and refuses an invalid signature' {
         Mock Get-PowerShellPublishedVersion { [version]'99.1.0' }
         Mock Get-AuthenticodeSignature { [pscustomobject]@{ Status = 'NotSigned' } }
-        Mock sudo {}
+        Mock Test-UpdateCommandExist { $true } -ParameterFilter { $Command -eq 'sudo' }
+        Mock Invoke-UpdateCommand { throw 'Unexpected installer invocation' }
         Update-PowerShellRuntime
         Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
             $Uri -eq 'https://github.com/PowerShell/PowerShell/releases/download/v99.1.0/PowerShell-99.1.0-win-x64.msi' -and $TimeoutSec -eq 300
         }
-        Should -Invoke sudo -Times 0
+        Should -Invoke Invoke-UpdateCommand -Times 0 -Exactly
         Should -Invoke Write-UpdateStatus -Times 1 -ParameterFilter { $Status -eq 'Error' -and $Message -match 'refusing install' }
     }
 
