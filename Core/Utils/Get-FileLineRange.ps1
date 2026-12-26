@@ -28,6 +28,9 @@ function Get-FileLineRange {
         throw 'Get-FileLineRange requires a filesystem path.'
     }
 
+    # Dot-sourced callers may default Get-Content to raw, binary or non-UTF-8 reads.
+    $local:PSDefaultParameterValues = @{}
+
     # Get-Content shares the file with writers even when we open it first.
     # Bound the final batch so a small window doesn't read past its last line.
     $limit = [long]$Skip + $First

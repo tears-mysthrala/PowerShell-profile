@@ -71,6 +71,16 @@ Describe 'Get-FileLineRange' {
         @(Get-FileLineRange $log -Skip 2099 -First ([int]::MaxValue)) | Should -Be @('2100')
     }
 
+    It 'keeps line and encoding semantics when loaded directly with <Setting> set' -ForEach @(
+        @{ Setting = 'Get-Content:Raw'; Value = $true }
+        @{ Setting = 'Get-Content:Encoding'; Value = 'ascii' }
+    ) {
+        $PSDefaultParameterValues = @{ $Setting = $Value }
+        Get-FileLineRange $script:path -Skip 2 -First 1 | Should -BeExactly '日本語'
+        $PSDefaultParameterValues[$Setting] | Should -Be $Value
+        $PSDefaultParameterValues.Count | Should -Be 1
+    }
+
     It 'rejects invalid ranges, missing files and other providers' {
         { Get-FileLineRange $script:path -First 0 } | Should -Throw
         { Get-FileLineRange $script:path -Skip -1 -First 2 } | Should -Throw
