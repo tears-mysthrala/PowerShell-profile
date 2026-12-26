@@ -28,7 +28,15 @@ function Get-FileLineRange {
         throw 'Get-FileLineRange requires a filesystem path.'
     }
 
-    $lines = [System.IO.File]::ReadLines($path)
+    try {
+        $lines = [System.IO.File]::ReadLines($path)
+    }
+    catch [System.IO.IOException] {
+        # Windows sharing violation. Get-Content can coexist with a log writer.
+        if (-not $IsWindows -or $_.Exception.GetBaseException().HResult -ne 0x80070020) { throw }
+        Get-Content -LiteralPath $LiteralPath -ErrorAction Stop | Select-Object -Skip $Skip -First $First
+        return
+    }
     $iterator = [System.Linq.Enumerable]::Skip($lines, $Skip).GetEnumerator()
     try {
         for ($i = 0; $i -lt $First -and $iterator.MoveNext(); $i++) {

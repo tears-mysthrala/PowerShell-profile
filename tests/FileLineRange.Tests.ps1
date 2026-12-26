@@ -37,6 +37,17 @@ Describe 'Get-FileLineRange' {
         $handle.Dispose()
     }
 
+    It 'reads an active log without blocking its writer' {
+        $log = Join-Path $TestDrive 'active.log'
+        $stream = [IO.File]::Open($log, 'Create', 'Write', 'ReadWrite')
+        try {
+            $stream.Write([Text.Encoding]::UTF8.GetBytes("header`nready`n"))
+            $stream.Flush()
+            Get-FileLineRange $log -Skip 1 -First 1 | Should -BeExactly 'ready'
+        }
+        finally { $stream.Dispose() }
+    }
+
     It 'rejects invalid ranges, missing files and other providers' {
         { Get-FileLineRange $script:path -First 0 } | Should -Throw
         { Get-FileLineRange $script:path -Skip -1 -First 2 } | Should -Throw
