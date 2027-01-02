@@ -234,3 +234,52 @@ Describe 'UpdateAppsHelper upgrade noise handling' {
         Get-Command Update-GitSubmodule -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 }
+
+Describe 'Update-ScoopApacheMirror safeguards' {
+    BeforeEach {
+        $previousScoop = $env:SCOOP
+        $previousLocal = $env:LOCALAPPDATA
+        $env:SCOOP = Join-Path $TestDrive ([guid]::NewGuid())
+        $env:LOCALAPPDATA = Join-Path $env:SCOOP 'local'
+        $current = New-Item -ItemType Directory -Path "$env:SCOOP\apps\apache\current" -Force
+        $bucket = New-Item -ItemType Directory -Path "$env:SCOOP\buckets\main\bucket" -Force
+        $info = Join-Path $current 'install.json'
+        $original = '{"bucket":"main","architecture":"64bit"}'
+        Set-Content -LiteralPath $info -Value $original -NoNewline
+        $archive = 'httpd-2.4.69-261002-Win64-VS18.zip'
+        @{ version = '2.4.69'; architecture = @{ '64bit' = @{
+            url = "https://fossies.org/windows/www/$archive"; hash = 'b' * 64
+        } } } | ConvertTo-Json -Depth 5 | Set-Content "$bucket\apache.json"
+        Mock Invoke-WebRequest {
+            if ($OutFile) { Set-Content -LiteralPath $OutFile -Value 'fixture'; return }
+            [pscustomobject]@{ Content = "SHA256-Checksum for: ${archive}:`n$('a' * 64)`n" }
+        }
+        Mock Invoke-UpdateCommand {
+            [pscustomobject]@{ ExitCode = 0; Output = @("$TestDrive\one.zip", "$TestDrive\two.zip") }
+        }
+    }
+
+    AfterEach {
+        $env:SCOOP = $previousScoop
+        $env:LOCALAPPDATA = $previousLocal
+        Get-Content -LiteralPath $info -Raw | Should -BeExactly $original
+    }
+
+    It 'skips downloads and Scoop under WhatIf' {
+        Update-ScoopApacheMirror -WhatIf
+        Should -Invoke Invoke-WebRequest -Times 0
+        Should -Invoke Invoke-UpdateCommand -Times 0
+    }
+
+    It 'rejects a checksum mismatch before probing the Scoop cache' {
+        { Update-ScoopApacheMirror } | Should -Throw '*does not match its published SHA256*'
+        Should -Invoke Invoke-UpdateCommand -Times 0
+    }
+
+    It 'stops before upgrading when the cache probe returns multiple paths' {
+        Mock Get-FileHash { [pscustomobject]@{ Hash = 'a' * 64 } }
+        { Update-ScoopApacheMirror } | Should -Throw '*Cannot resolve the Scoop Apache cache path*'
+        Should -Invoke Invoke-UpdateCommand -Times 1 -Exactly
+        Should -Invoke Invoke-UpdateCommand -Times 1 -Exactly -ParameterFilter { $Arguments[-1] -like '*cache_path*' }
+    }
+}
