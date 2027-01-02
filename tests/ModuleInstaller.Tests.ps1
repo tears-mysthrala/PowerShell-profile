@@ -50,10 +50,10 @@ Describe 'Targeted module installation' {
 
 Describe 'Test-ModuleInstalled cache' {
     BeforeEach {
-        $previousTemp = $env:TEMP
+        $script:previousTemp = $env:TEMP
         $env:TEMP = (New-Item -ItemType Directory -Path "$TestDrive\$([guid]::NewGuid())").FullName
         $script:PSModuleCache = $null
-        $cache = Join-Path $env:TEMP 'PSModuleCache.json'
+        $script:cache = Join-Path $env:TEMP 'PSModuleCache.json'
         $path = (New-Item -ItemType File -Path "$env:TEMP\PSFzf.psm1").FullName
         Mock Get-Module {
             [pscustomobject]@{ Version = [version]'2.6.0'; Path = $path }

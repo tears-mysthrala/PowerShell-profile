@@ -12,13 +12,13 @@ Describe 'Initialize-CachedToolInit' {
     BeforeEach {
         $ProfileDir = Join-Path $TestDrive ([guid]::NewGuid())
         $config = New-Item -ItemType Directory -Path "$ProfileDir\Config" -Force
-        $cachePath = Join-Path $config 'fixture.ps1'
-        $metaPath = Join-Path $config 'fixture.meta.clixml'
+        $script:cachePath = Join-Path $config 'fixture.ps1'
+        $script:metaPath = Join-Path $config 'fixture.meta.clixml'
         # Get-Command resolves this file but never needs to run it.
         $tool = New-Item -ItemType File -Path "$ProfileDir\tool.exe"
         $settings = New-Item -ItemType File -Path "$ProfileDir\settings.toml"
         $state = @{ Calls = 0 }
-        $params = @{
+        $script:params = @{
             ToolName = $tool.FullName
             ConfigPath = $settings.FullName
             CacheBaseName = 'fixture'

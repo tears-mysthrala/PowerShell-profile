@@ -237,8 +237,8 @@ Describe 'UpdateAppsHelper upgrade noise handling' {
 
 Describe 'Update-ScoopApacheMirror safeguards' {
     BeforeEach {
-        $previousScoop = $env:SCOOP
-        $previousLocal = $env:LOCALAPPDATA
+        $script:previousScoop = $env:SCOOP
+        $script:previousLocal = $env:LOCALAPPDATA
         $env:SCOOP = Join-Path $TestDrive ([guid]::NewGuid())
         $env:LOCALAPPDATA = Join-Path $env:SCOOP 'local'
         $current = New-Item -ItemType Directory -Path "$env:SCOOP\apps\apache\current" -Force
